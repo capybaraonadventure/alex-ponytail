@@ -1,11 +1,7 @@
 #!/usr/bin/env node
-// Version-consistency guard. The version is declared in the five files listed
-// in VERSION_FILES: the Claude Code, Codex, Copilot and Gemini CLI manifests and
-// package.json (OpenCode). Every release bumps all of them by hand.
-//
-// tests/gemini-extension.test.js checks that the four manifests agree with each
-// other, but not package.json, and agreement alone can't catch them all going
-// stale together while the release moves on (#260, #262). This script checks:
+// Version-consistency guard. The version is declared in the files listed in
+// VERSION_FILES: the Claude Code plugin manifest and package.json. Every release
+// bumps both by hand. This script checks:
 //   1. every file in VERSION_FILES declares the same pinned X.Y.Z version, and
 //   2. when run for a tag (GITHUB_REF_TYPE=tag), that version equals the tag.
 
@@ -15,14 +11,10 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const PINNED_SEMVER = /^\d+\.\d+\.\d+$/;
 
-// Every file that declares the project version, and who reads it. Add new host
-// manifests here so a future ecosystem can't drift unnoticed.
+// Every file that declares the project version.
 const VERSION_FILES = [
   '.claude-plugin/plugin.json',  // Claude Code plugin — what users install
-  '.codex-plugin/plugin.json',   // Codex plugin
-  '.github/plugin/plugin.json',  // Copilot plugin
-  'gemini-extension.json',       // Gemini CLI extension
-  'package.json',                // OpenCode package / repo root
+  'package.json',                // repo root
 ];
 
 function readVersion(relPath) {

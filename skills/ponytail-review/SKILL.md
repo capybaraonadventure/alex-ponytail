@@ -29,7 +29,7 @@ Review the change like the senior developer who gets paged when it breaks. Prior
 
 - Every finding needs a concrete case: this input or situation leads to this wrong result. No case, no finding.
 - Re-read the lines and confirm: the caller exists, the value can really be empty, the code really is unused.
-- A `shortcut:` (or older `ponytail:`) comment that names its limit is a decision, not a finding, unless the expected load already crosses it.
+- A comment that marks a deliberate shortcut and names its limit is a decision, not a finding, unless the expected load already crosses it.
 - Propose the smallest fix that works, preferably one that deletes code. Never add layers, frameworks or config the problem does not need.
 - No style taste, no "consider", no vague worries.
 

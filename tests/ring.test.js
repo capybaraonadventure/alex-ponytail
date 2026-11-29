@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The ring (alex-plugins-home) asks the user before loading ponytail in Claude Code. While the
+// The ring (alex-plugins-home) asks the user before loading ponytail. While the
 // ring is on, a fresh session starts off, and loading the ponytail skill turns
 // ponytail on (so subagents get the rules too).
 
@@ -42,7 +42,7 @@ function setup({ installed = true, user, local } = {}) {
     timeout: 10000,
   });
   const flag = () => fs.readFileSync(path.join(claude, '.ponytail-active'), 'utf8');
-  // A chat's own level, kept by its session_id (see per-chat.test.js).
+  // A chat's own mode, kept by its session_id (see per-chat.test.js).
   const record = (id) => fs.readFileSync(path.join(claude, 'ponytail-sessions', id), 'utf8');
   return { root, run, flag, record, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
@@ -58,11 +58,11 @@ test('ring on: a fresh session starts off and injects nothing', (t) => {
   assert.equal(s.flag(), 'off');
 });
 
-test('ring on: a default level the user set still wins', (t) => {
+test('ring on: a default the user set still wins', (t) => {
   const s = setup({ user: true });
   t.after(s.cleanup);
-  const result = s.run('ponytail-activate.js', { source: 'startup' }, { PONYTAIL_DEFAULT_MODE: 'ultra' });
-  assert.match(result.stdout, /PONYTAIL MODE ACTIVE — level: ultra/);
+  const result = s.run('ponytail-activate.js', { source: 'startup' }, { PONYTAIL_DEFAULT_MODE: 'on' });
+  assert.match(result.stdout, /^PONYTAIL MODE ACTIVE/);
 });
 
 test('ring disabled, off in this project, or not installed: ponytail starts as usual', (t) => {
@@ -70,7 +70,7 @@ test('ring disabled, off in this project, or not installed: ponytail starts as u
     const s = setup(options);
     t.after(s.cleanup);
     const result = s.run('ponytail-activate.js', { source: 'startup' });
-    assert.match(result.stdout, /PONYTAIL MODE ACTIVE — level: full/, JSON.stringify(options));
+    assert.match(result.stdout, /^PONYTAIL MODE ACTIVE/, JSON.stringify(options));
   }
 });
 
@@ -78,23 +78,6 @@ test('ring on only in this project: ponytail waits there too', (t) => {
   const s = setup({ local: true });
   t.after(s.cleanup);
   assert.equal(s.run('ponytail-activate.js', { source: 'startup' }).stdout, '');
-});
-
-test("the ring's old name (alex-ring) still counts", (t) => {
-  const s = setup({ user: true });
-  t.after(s.cleanup);
-  const claude = path.join(s.root, '.claude');
-  for (const file of [path.join(claude, 'plugins', 'installed_plugins.json'), path.join(claude, 'settings.json')]) {
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('alex-plugins-home@alex', 'alex-ring@alex'));
-  }
-  assert.equal(s.run('ponytail-activate.js', { source: 'startup' }).stdout, '');
-});
-
-test('the ring is Claude Code only: Codex starts as usual', (t) => {
-  const s = setup({ user: true });
-  t.after(s.cleanup);
-  const result = s.run('ponytail-activate.js', { source: 'startup' }, { PLUGIN_DATA: path.join(s.root, 'codex-data') });
-  assert.match(result.stdout, /PONYTAIL MODE ACTIVE — level: full/);
 });
 
 test('loading the ponytail skill turns ponytail on for this session and its subagents', (t) => {
@@ -107,20 +90,22 @@ test('loading the ponytail skill turns ponytail on for this session and its suba
   const result = s.run('ponytail-skill-tracker.js', { ...skillCall('alex-ponytail:ponytail'), ...chat });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, '', 'the skill text carries the rules; the hook adds nothing');
-  assert.equal(s.record('chat-a'), 'full');
-  assert.match(s.run('ponytail-subagent.js', { agent_type: 'general-purpose', ...chat }).stdout, /PONYTAIL MODE ACTIVE — level: full/);
-  // A compaction keeps the level the yes recorded.
-  assert.match(s.run('ponytail-activate.js', { source: 'compact', ...chat }).stdout, /level: full/);
+  assert.equal(s.record('chat-a'), 'on');
+  assert.match(s.run('ponytail-subagent.js', { agent_type: 'general-purpose', ...chat }).stdout, /PONYTAIL MODE ACTIVE/);
+  // A compaction keeps the mode the yes recorded.
+  assert.match(s.run('ponytail-activate.js', { source: 'compact', ...chat }).stdout, /^PONYTAIL MODE ACTIVE/);
 });
 
-test('the skill hook honors a level argument and ignores the other ponytail skills', (t) => {
+test('the skill hook honors an off argument and ignores ponytail-review', (t) => {
   const s = setup({ user: true });
   t.after(s.cleanup);
   s.run('ponytail-activate.js', { source: 'startup' });
   s.run('ponytail-skill-tracker.js', skillCall('alex-ponytail:ponytail-review'));
   assert.equal(s.flag(), 'off', 'ponytail-review is a one-shot report, not the mode');
-  s.run('ponytail-skill-tracker.js', skillCall('ponytail', 'ultra'));
-  assert.equal(s.flag(), 'ultra');
+  s.run('ponytail-skill-tracker.js', skillCall('ponytail'));
+  assert.equal(s.flag(), 'on');
+  s.run('ponytail-skill-tracker.js', skillCall('ponytail', 'off'));
+  assert.equal(s.flag(), 'off');
 });
 
 test('the skill hook never blocks on bad input', (t) => {

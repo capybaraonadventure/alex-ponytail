@@ -21,12 +21,7 @@ const path = require('path');
 const { spawn, execFileSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
-const HOOKS_JSON = 'hooks/claude-codex-hooks.json';
-const COPILOT_HOOKS_JSON = 'hooks/copilot-hooks.json';
-const HOST_PLUGIN_MANIFESTS = [
-  '.claude-plugin/plugin.json',
-  '.codex-plugin/plugin.json',
-];
+const HOOKS_JSON = 'hooks/claude-hooks.json';
 // PowerShell 5.1 rejects these POSIX shell guards when a host runs `command`.
 const POSIX_GUARD_SYNTAX = /\bcommand\s+-v\b|&&|\|\||>\/dev\/null|2>&1/;
 // Pull the hooks/<script> a command launches, so we can check it exists.
@@ -57,13 +52,6 @@ function commandHooks() {
   return Object.values(config.hooks)
     .flat()
     .flatMap((entry) => entry.hooks);
-}
-
-function copilotCommands() {
-  const config = JSON.parse(fs.readFileSync(path.join(root, COPILOT_HOOKS_JSON), 'utf8'));
-  return Object.values(config.hooks)
-    .flat()
-    .flatMap((entry) => [entry.bash, entry.powershell]);
 }
 
 // commandWindows is not part of the supported hooks schema on the Claude.ai
@@ -146,15 +134,9 @@ for (const script of ['ponytail-mode-tracker.js', 'ponytail-activate.js']) {
   });
 }
 
-test('Claude and Codex manifests point at the shared host-specific hook config', () => {
-  const expected = {
-    '.claude-plugin/plugin.json': `./${HOOKS_JSON}`,
-    '.codex-plugin/plugin.json': `./${HOOKS_JSON}`,
-  };
-  for (const rel of HOST_PLUGIN_MANIFESTS) {
-    const manifest = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
-    assert.deepEqual(manifest.hooks, expected[rel], `${rel} must not rely on root hooks auto-discovery`);
-  }
+test('the plugin manifest points at the hook config explicitly', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin', 'plugin.json'), 'utf8'));
+  assert.equal(manifest.hooks, `./${HOOKS_JSON}`, 'plugin.json must not rely on root hooks auto-discovery');
 });
 
 // #824: lifecycle hook commands must not interpolate the plugin-root
@@ -162,17 +144,9 @@ test('Claude and Codex manifests point at the shared host-specific hook config',
 // the shell parses the command lets a hostile install path break out of the
 // quoting. Commands must instead have the invoked script read the root from
 // its own process.env.
-test('claude-codex-hooks.json commands contain no plugin-root placeholder', () => {
+test('hook commands contain no plugin-root placeholder', () => {
   const commands = commandHooks().map((h) => h.command).filter(Boolean);
   assert.ok(commands.length > 0, 'expected at least one shared command entry');
-  for (const cmd of commands) {
-    assert.doesNotMatch(cmd, PLUGIN_ROOT_PLACEHOLDER, `command interpolates the plugin root into shell text: ${cmd}`);
-  }
-});
-
-test('copilot-hooks.json commands contain no plugin-root placeholder', () => {
-  const commands = copilotCommands().filter(Boolean);
-  assert.ok(commands.length > 0, 'expected at least one copilot command entry');
   for (const cmd of commands) {
     assert.doesNotMatch(cmd, PLUGIN_ROOT_PLACEHOLDER, `command interpolates the plugin root into shell text: ${cmd}`);
   }
@@ -189,7 +163,7 @@ test('copilot-hooks.json commands contain no plugin-root placeholder', () => {
 // substitute, so the hostile value never reaches shell text at all.
 test('a hostile plugin root cannot inject shell commands via host-side textual substitution (#824)', () => {
   const isWindows = process.platform === 'win32';
-  const commands = [...commandHooks().map((h) => h.command), ...copilotCommands()].filter(Boolean);
+  const commands = commandHooks().map((h) => h.command).filter(Boolean);
   assert.ok(commands.length > 0, 'expected at least one command to check');
 
   const marker = path.join(os.tmpdir(), `ponytail-824-marker-${process.pid}`);

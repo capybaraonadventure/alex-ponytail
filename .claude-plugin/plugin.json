@@ -1,10 +1,10 @@
 {
   "name": "alex-ponytail",
-  "version": "5.7.0",
-  "description": "Lazy senior dev mode. Forces the simplest, shortest solution that actually works: YAGNI, stdlib first, no unrequested abstractions.",
+  "version": "6.0.0",
+  "description": "Lazy senior dev mode for Claude Code: search for what already exists, then make the smallest complete change. YAGNI, no unrequested abstractions.",
   "author": {
     "name": "Dietrich Gebert",
     "url": "https://github.com/DietrichGebert"
   },
-  "hooks": "./hooks/claude-codex-hooks.json"
+  "hooks": "./hooks/claude-hooks.json"
 }

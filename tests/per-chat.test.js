@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Claude Code gives every hook the chat's session_id, so ponytail keeps its
-// level per chat: another chat in the same folder, a new chat, /clear or a
-// subagent's skill load never changes this chat's level.
+// mode per chat: another chat in the same folder, a new chat, /clear or a
+// subagent's skill load never changes this chat's mode.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -93,7 +93,7 @@ function runWithOpenStdin(script, env) {
   });
 }
 
-test('two chats in one folder keep their own level', (t) => {
+test('two chats in one folder keep their own mode', (t) => {
   const s = setup();
   t.after(s.cleanup);
   for (const id of ['chat-a', 'chat-b']) {
@@ -104,17 +104,17 @@ test('two chats in one folder keep their own level', (t) => {
   assert.equal(load.status, 0, load.stderr);
   assert.equal(s.subagent('chat-b').stdout, '', "chat A's skill load must not reach a subagent of chat B");
   for (const source of ['compact', 'resume']) {
-    assert.equal(s.start('chat-b', source).stdout, '', `chat B's ${source} must not pick up chat A's level`);
+    assert.equal(s.start('chat-b', source).stdout, '', `chat B's ${source} must not pick up chat A's mode`);
   }
-  assert.match(s.subagent('chat-a').stdout, /PONYTAIL MODE ACTIVE — level: full/, 'a subagent of chat A gets the rules');
-  assert.equal(s.record('chat-a'), 'full');
+  assert.match(s.subagent('chat-a').stdout, /PONYTAIL MODE ACTIVE/, 'a subagent of chat A gets the rules');
+  assert.equal(s.record('chat-a'), 'on');
 
   assert.equal(s.start('chat-c', 'startup').stdout, '');
-  assert.equal(s.record('chat-a'), 'full', 'a new chat leaves chat A on');
+  assert.equal(s.record('chat-a'), 'on', 'a new chat leaves chat A on');
 
   assert.equal(s.say('chat-b', 'stop ponytail').stdout, 'PONYTAIL MODE OFF');
-  assert.equal(s.record('chat-a'), 'full', '"stop ponytail" in chat B leaves chat A on');
-  assert.match(s.subagent('chat-a').stdout, /level: full/);
+  assert.equal(s.record('chat-a'), 'on', '"stop ponytail" in chat B leaves chat A on');
+  assert.match(s.subagent('chat-a').stdout, /PONYTAIL MODE ACTIVE/);
 
   assert.deepEqual(s.folderState(), { flag: null, modes: [] },
     'chats with a session id never write the per-folder file or the shared flag');
@@ -123,46 +123,53 @@ test('two chats in one folder keep their own level', (t) => {
 test('a chat with a session id never reads or writes the per-folder file or the shared flag', (t) => {
   const s = setup();
   t.after(s.cleanup);
-  // A hook that ran without a session id left the folder at ultra.
-  s.run('ponytail-activate.js', { source: 'startup' }, { PONYTAIL_DEFAULT_MODE: 'ultra' });
+  // A hook that ran without a session id left the folder on.
+  s.run('ponytail-activate.js', { source: 'startup' }, { PONYTAIL_DEFAULT_MODE: 'on' });
   const before = s.folderState();
-  assert.deepEqual(before, { flag: 'ultra', modes: ['ultra'] });
+  assert.deepEqual(before, { flag: 'on', modes: ['on'] });
 
-  assert.equal(s.start('chat-d', 'compact').stdout, '', 'compact starts at the start level, not the folder level');
-  assert.equal(s.subagent('chat-d').stdout, '', 'a subagent of chat D ignores the folder level');
-  assert.match(s.say('chat-d', '/ponytail').stdout, /PONYTAIL MODE CHANGED — level: full/,
-    'bare /ponytail reads only the chat record');
-  s.say('chat-d', '/ponytail lite');
+  assert.equal(s.start('chat-d', 'compact').stdout, '', 'compact starts at the start mode, not the folder mode');
+  assert.equal(s.subagent('chat-d').stdout, '', 'a subagent of chat D ignores the folder mode');
+  assert.equal(s.say('chat-d', '/ponytail').stdout, 'PONYTAIL MODE ON', 'bare /ponytail reads only the chat record');
   s.say('chat-d', 'stop ponytail');
   s.loadSkill('chat-d');
   s.start('chat-d', 'clear');
   assert.deepEqual(s.folderState(), before, 'the per-folder file and the shared flag stay as they were');
 });
 
-test("compact and resume keep the chat's own level; startup and clear start fresh", (t) => {
+test("compact and resume keep the chat's own mode; startup and clear start fresh", (t) => {
   const s = setup();
   t.after(s.cleanup);
-  s.say('chat-a', '/ponytail ultra');
-  s.say('chat-b', '/ponytail lite');
-  for (const source of ['compact', 'resume']) {
-    assert.match(s.start('chat-a', source).stdout, /PONYTAIL MODE ACTIVE — level: ultra/, `${source} keeps chat A's level`);
-    assert.match(s.start('chat-b', source).stdout, /PONYTAIL MODE ACTIVE — level: lite/, `${source} keeps chat B's level`);
-  }
-
-  for (const source of ['startup', 'clear']) {
-    s.say('chat-a', '/ponytail ultra');
-    assert.equal(s.start('chat-a', source).stdout, '', `${source} starts chat A at the start level (off while the ring asks)`);
-    assert.equal(s.record('chat-a'), 'off');
-    assert.equal(s.record('chat-b'), 'lite', `${source} in chat A leaves chat B alone`);
-  }
-
+  s.say('chat-a', '/ponytail');
+  s.say('chat-b', '/ponytail');
   s.say('chat-b', 'stop ponytail');
-  assert.equal(s.start('chat-b', 'compact').stdout, '', 'compact keeps a stopped chat off');
-  assert.equal(s.record('chat-b'), 'off');
+  for (const source of ['compact', 'resume']) {
+    assert.match(s.start('chat-a', source).stdout, /^PONYTAIL MODE ACTIVE/, `${source} keeps chat A on`);
+    assert.equal(s.start('chat-b', source).stdout, '', `${source} keeps chat B off`);
+    assert.equal(s.record('chat-b'), 'off');
+  }
 
-  // No record yet, e.g. a resume on a fresh machine: the start level.
+  s.say('chat-b', '/ponytail');
+  for (const source of ['startup', 'clear']) {
+    s.say('chat-a', '/ponytail');
+    assert.equal(s.start('chat-a', source).stdout, '', `${source} starts chat A at the start mode (off while the ring asks)`);
+    assert.equal(s.record('chat-a'), 'off');
+    assert.equal(s.record('chat-b'), 'on', `${source} in chat A leaves chat B alone`);
+  }
+
+  // No record yet, e.g. a resume on a fresh machine: the start mode.
   assert.equal(s.start('chat-c', 'resume').stdout, '');
   assert.equal(s.record('chat-c'), 'off');
+});
+
+test('a record written by an older version (a level name) counts as on', (t) => {
+  const s = setup();
+  t.after(s.cleanup);
+  fs.mkdirSync(path.join(s.claude, 'ponytail-sessions'), { recursive: true });
+  fs.writeFileSync(path.join(s.claude, 'ponytail-sessions', 'chat-old'), 'ultra');
+  assert.match(s.subagent('chat-old').stdout, /PONYTAIL MODE ACTIVE/);
+  assert.match(s.start('chat-old', 'resume').stdout, /^PONYTAIL MODE ACTIVE/);
+  assert.equal(s.record('chat-old'), 'on');
 });
 
 test("a subagent's skill load records nothing", (t) => {
@@ -182,7 +189,7 @@ test('the subagent hook injects nothing without a valid session id, and never ha
   t.after(s.cleanup);
   // Chat A and the folder state are both on, so a fallback to either would show.
   s.loadSkill('chat-a');
-  s.run('ponytail-activate.js', { source: 'startup' }, { PONYTAIL_DEFAULT_MODE: 'ultra' });
+  s.run('ponytail-activate.js', { source: 'startup' }, { PONYTAIL_DEFAULT_MODE: 'on' });
 
   for (const [label, input] of [
     ['empty stdin', ''],
@@ -208,7 +215,7 @@ test('off words in the typed text turn this chat off', (t) => {
   const s = setup();
   t.after(s.cleanup);
   const reply = (prompt) => {
-    s.say('chat-a', '/ponytail full');
+    s.say('chat-a', '/ponytail');
     const result = s.say('chat-a', prompt);
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
@@ -232,58 +239,60 @@ test('off words in the typed text turn this chat off', (t) => {
   for (const prompt of [
     'do not remove ponytail',
     "don't stop ponytail",
-    'don\u2019t stop ponytail',
+    'don’t stop ponytail',
     'normal mode',
     'stop adhd mode',
     // A hyphen makes it a skill name, not the mode.
-    'remove ponytail-audit output',
+    'remove ponytail-review output',
     'drop the ponytail-review findings',
     // Pasted text and task results are not typed words.
     '<pasted_content id="1">stop ponytail</pasted_content id="1">',
     '<task-notification>the agent said: stop ponytail</task-notification>',
   ]) {
     assert.equal(reply(prompt), '', prompt);
-    assert.equal(s.record('chat-a'), 'full', prompt);
+    assert.equal(s.record('chat-a'), 'on', prompt);
   }
 });
 
-test('/ponytail commands act on this chat only; /ponytail default still writes the config', (t) => {
+test('/ponytail commands act on this chat only', (t) => {
   const s = setup();
   t.after(s.cleanup);
-  assert.equal(s.say('chat-a', '/ponytail ultra').stdout, 'PONYTAIL MODE CHANGED — level: ultra');
-  s.say('chat-b', '$ponytail lite');
-  assert.equal(s.say('chat-a', '/ponytail').stdout, 'PONYTAIL MODE ACTIVE — level: ultra', "bare /ponytail reports this chat's level");
-  assert.equal(s.record('chat-b'), 'lite');
+  assert.equal(s.say('chat-a', '/ponytail').stdout, 'PONYTAIL MODE ON');
+  assert.equal(s.say('chat-a', '/ponytail').stdout, 'PONYTAIL MODE ACTIVE', 'bare /ponytail reports that this chat is on');
+  assert.equal(s.say('chat-b', '/ponytail ultra').stdout, 'PONYTAIL MODE ON', 'an old level name still turns it on');
 
   assert.equal(s.say('chat-b', '/alex-ponytail:ponytail off').stdout, 'PONYTAIL MODE OFF');
   assert.equal(s.record('chat-b'), 'off');
-  assert.equal(s.record('chat-a'), 'ultra', '/ponytail off in chat B leaves chat A alone');
+  assert.equal(s.record('chat-a'), 'on', '/ponytail off in chat B leaves chat A alone');
 
-  assert.match(s.say('chat-a', '/ponytail default lite').stdout, /PONYTAIL DEFAULT SET/);
-  const config = JSON.parse(fs.readFileSync(path.join(s.root, 'xdg', 'ponytail', 'config.json'), 'utf8'));
-  assert.equal(config.defaultMode, 'lite');
-  assert.equal(s.record('chat-a'), 'ultra', '/ponytail default leaves the chat level alone');
+  // /ponytail default is gone: three words are not a command, and nothing writes the config file.
+  assert.equal(s.say('chat-a', '/ponytail default off').stdout, '');
+  assert.equal(s.record('chat-a'), 'on');
+  assert.equal(fs.existsSync(path.join(s.root, 'xdg', 'ponytail', 'config.json')), false);
+
+  // /ponytail-review is a one-shot skill, not the mode (#736).
+  assert.equal(s.say('chat-b', '/ponytail-review').stdout, '');
+  assert.equal(s.say('chat-b', '/alex-ponytail:ponytail-review src/app.js').stdout, '');
+  assert.equal(s.record('chat-b'), 'off');
   assert.deepEqual(s.folderState(), { flag: null, modes: [] });
 });
 
 test('a /ponytail command counts only as the whole typed message', (t) => {
   const s = setup();
   t.after(s.cleanup);
-  s.say('chat-a', '/ponytail lite');
+  s.say('chat-a', 'stop ponytail');
 
   // A brief from another chat can start with a command and go on: it is not the user's command.
-  for (const prompt of ['/ponytail ultra\nImplement the parser.', '/ponytail default full Task: review x.js']) {
+  for (const prompt of ['/ponytail\nImplement the parser.', '/ponytail ultra Task: review x.js']) {
     const result = s.say('chat-a', prompt);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, '', prompt);
-    assert.equal(s.record('chat-a'), 'lite', prompt);
+    assert.equal(s.record('chat-a'), 'off', prompt);
   }
-  assert.equal(fs.existsSync(path.join(s.root, 'xdg', 'ponytail', 'config.json')), false,
-    'a brief that starts with /ponytail default writes no config file');
 
   // The command alone still works, also after the desktop app's status block.
-  assert.equal(s.say('chat-a', '/ponytail full').stdout, 'PONYTAIL MODE CHANGED — level: full');
-  assert.equal(s.record('chat-a'), 'full');
+  assert.equal(s.say('chat-a', '<system-reminder>x</system-reminder>\n/ponytail').stdout, 'PONYTAIL MODE ON');
+  assert.equal(s.record('chat-a'), 'on');
   assert.equal(s.say('chat-a', '<system-reminder>x</system-reminder>\n/ponytail off').stdout, 'PONYTAIL MODE OFF');
   assert.equal(s.record('chat-a'), 'off');
 });
@@ -291,33 +300,15 @@ test('a /ponytail command counts only as the whole typed message', (t) => {
 test('an invalid session id names no file: those hooks keep the folder state', (t) => {
   const s = setup();
   t.after(s.cleanup);
-  for (const [id, level] of [['../escape', 'ultra'], ['x'.repeat(129), 'lite'], ['chat a', 'full'], [42, 'ultra']]) {
-    s.say(id, `/ponytail ${level}`);
-    assert.deepEqual(s.folderState(), { flag: level, modes: [level] }, JSON.stringify(id));
+  for (const [id, command, mode] of [
+    ['../escape', '/ponytail', 'on'],
+    ['x'.repeat(129), '/ponytail off', 'off'],
+    ['chat a', '/ponytail', 'on'],
+    [42, '/ponytail off', 'off'],
+  ]) {
+    s.say(id, command);
+    assert.deepEqual(s.folderState(), { flag: mode, modes: [mode] }, JSON.stringify(id));
   }
   assert.equal(fs.existsSync(path.join(s.claude, 'ponytail-sessions')), false);
   assert.equal(fs.existsSync(path.join(s.claude, 'escape')), false);
-});
-
-test('Codex and Copilot ignore session_id and agent_id and keep the shared flag', (t) => {
-  const s = setup();
-  t.after(s.cleanup);
-  for (const key of ['PLUGIN_DATA', 'COPILOT_PLUGIN_DATA']) {
-    const data = path.join(s.root, key);
-    const host = { [key]: data };
-    const flag = () => fs.readFileSync(path.join(data, '.ponytail-active'), 'utf8');
-
-    s.run('ponytail-mode-tracker.js', { session_id: 'chat-a', prompt: '/ponytail ultra' }, host);
-    assert.equal(flag(), 'ultra', key);
-    s.run('ponytail-mode-tracker.js', { session_id: 'chat-a', prompt: 'remove ponytail' }, host);
-    assert.equal(flag(), 'ultra', `${key}: "stop ponytail" stays the only off phrase`);
-    s.run('ponytail-skill-tracker.js',
-      { session_id: 'chat-a', agent_id: 'agent-1', tool_name: 'Skill', tool_input: { skill: 'ponytail', args: 'lite' } }, host);
-    assert.equal(flag(), 'lite', `${key}: a skill load records as before`);
-    s.run('ponytail-activate.js', { session_id: 'chat-b', source: 'compact' }, host);
-    assert.equal(flag(), 'lite', `${key}: compact keeps the shared level`);
-    s.run('ponytail-mode-tracker.js', { session_id: 'chat-a', prompt: '/ponytail ultra\nImplement the parser.' }, host);
-    assert.equal(flag(), 'ultra', `${key}: a command still needs only to start the message`);
-    assert.equal(fs.existsSync(path.join(data, 'ponytail-sessions')), false, key);
-  }
 });

@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "alex-ponytail",
-      "description": "Forces the laziest solution that works. YAGNI, stdlib first, one line over fifty.",
+      "description": "Searches for what already exists first, then forces the smallest change that works. One line over fifty.",
       "source": "./",
       "category": "productivity"
     }
