@@ -55,6 +55,7 @@ function finish() {
   activate((continues && readMode(data.session_id)) || startMode(), data.session_id);
 }
 
+process.stdin.setEncoding('utf8');
 process.stdin.on('data', chunk => { input += chunk; });
 // Never hang the session start (#443, #790): recover on a stdin error or after
 // a short ref'd fallback, and start at the default.
