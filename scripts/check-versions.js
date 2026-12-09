@@ -2,14 +2,16 @@
 // Version-consistency guard. The version is declared in the files listed in
 // VERSION_FILES: the Claude Code plugin manifest and package.json. Every release
 // bumps both by hand. This script checks:
-//   1. every file in VERSION_FILES declares the same pinned X.Y.Z version, and
+//   1. every file in VERSION_FILES declares the same X.Y.Z-alx.N version, and
 //   2. when run for a tag (GITHUB_REF_TYPE=tag), that version equals the tag.
 
 const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const PINNED_SEMVER = /^\d+\.\d+\.\d+$/;
+// This fork's version is upstream's X.Y.Z plus the fork's own release counter:
+// 5.3.3-alx.1 is this fork's release 1 on upstream 5.3.3.
+const FORK_VERSION = /^\d+\.\d+\.\d+-alx\.\d+$/;
 
 // Every file that declares the project version.
 const VERSION_FILES = [
@@ -30,8 +32,8 @@ function readVersion(relPath) {
 let failed = false;
 const versions = VERSION_FILES.map((relPath) => {
   const version = readVersion(relPath);
-  if (typeof version !== 'string' || !PINNED_SEMVER.test(version)) {
-    console.error(`${relPath}: version must be a pinned X.Y.Z semver, got ${JSON.stringify(version)}`);
+  if (typeof version !== 'string' || !FORK_VERSION.test(version)) {
+    console.error(`${relPath}: version must be upstream's version plus this fork's release counter (X.Y.Z-alx.N), got ${JSON.stringify(version)}`);
     failed = true;
   }
   return [relPath, version];
@@ -46,13 +48,13 @@ if (distinct.length > 1) {
 }
 const shared = distinct.length === 1 ? distinct[0] : null;
 
-// On a release-tag push CI sets GITHUB_REF_TYPE=tag and GITHUB_REF_NAME=vX.Y.Z.
+// On a release-tag push CI sets GITHUB_REF_TYPE=tag and GITHUB_REF_NAME=vX.Y.Z-alx.N.
 // The shared version must equal the tag — this catches tagging a release whose
 // version files were never bumped, which mutual agreement alone cannot.
 if (shared && process.env.GITHUB_REF_TYPE === 'tag') {
   const tag = process.env.GITHUB_REF_NAME || '';
   const tagVersion = tag.replace(/^v/, '');
-  if (PINNED_SEMVER.test(tagVersion) && tagVersion !== shared) {
+  if (FORK_VERSION.test(tagVersion) && tagVersion !== shared) {
     console.error(`release tag ${tag} does not match version ${shared}; bump the version files before tagging`);
     failed = true;
   }

@@ -1,6 +1,6 @@
 {
   "name": "alex-ponytail",
-  "version": "6.0.1",
+  "version": "5.3.3-alx.1",
   "description": "Lazy senior dev mode for Claude Code: search for what already exists, then make the smallest complete change. YAGNI, no unrequested abstractions.",
   "author": {
     "name": "Dietrich Gebert",

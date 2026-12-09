@@ -11,7 +11,7 @@
   <em>He says nothing. He writes one line. It works.</em>
 </p>
 
-> Fork of [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail), trimmed to Claude Code and a short ruleset. Here superpowers and i-have-adhd come first when their instructions differ.
+> Fork of [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail), trimmed to Claude Code and a short ruleset. Here superpowers and i-have-adhd come first when their instructions differ. The version name is upstream's version plus this fork's release counter: `5.3.3-alx.1` is this fork's release 1 on upstream 5.3.3.
 
 You know him. Long ponytail. Oval glasses. Has been at the company longer than the version control. You show him fifty lines; he looks at them, says nothing, and replaces them with one.
 
