@@ -14,13 +14,13 @@
     "name": "Dietrich Gebert",
     "url": "https://github.com/DietrichGebert"
   },
-  "homepage": "https://github.com/happycapybara1/alex-ponytail",
+  "homepage": "https://github.com/capybaraonadventure/alex-ponytail",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/happycapybara1/alex-ponytail.git"
+    "url": "git+https://github.com/capybaraonadventure/alex-ponytail.git"
   },
   "bugs": {
-    "url": "https://github.com/happycapybara1/alex-ponytail/issues"
+    "url": "https://github.com/capybaraonadventure/alex-ponytail/issues"
   },
   "scripts": {
     "test": "node --test tests/*.test.js"

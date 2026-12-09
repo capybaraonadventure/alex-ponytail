@@ -44,7 +44,7 @@ You ask for a date picker. Without Ponytail, the agent builds a whole calendar b
 In Claude Code (CLI, desktop app or web), as two separate prompts:
 
 ```
-/plugin marketplace add happycapybara1/alex-ponytail
+/plugin marketplace add capybaraonadventure/alex-ponytail
 ```
 ```
 /plugin install alex-ponytail@alex-ponytail
